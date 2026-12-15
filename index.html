@@ -423,7 +423,7 @@
 
     <script>
       var STATIONS = [
-        { id: "metal-detector", name: "Metal Detector", org: "SomaFM", country: "Estados Unidos", url: "https://ice.somafm.com/metal-128-mp3", fallbacks: ["https://ice.somafm.com/metal-128-aac", "https://ice.somafm.com/metal-64-aac", "https://ice3.somafm.com/metal-128-mp3", "https://ice5.somafm.com/metal-128-mp3"], cats: ["geral", "extremo"], tags: ["Black", "Doom", "Thrash", "Sludge", "Prog"], desc: "O canal de metal da SomaFM: do black ao doom, do thrash ao sludge, com prog e stoner no meio. Sem comerciais." },
+        { id: "radio-bob-metalcore", name: "RADIO BOB! Metalcore", org: "RADIO BOB!", country: "Alemanha", url: "https://streams.radiobob.de/bob-metalcore/mp3-192/streams.radiobob.de/", fallbacks: ["https://streams.radiobob.de/bob-heavymetal/mp3-192/streams.radiobob.de/"], cats: ["geral", "metalcore", "extremo"], tags: ["Metalcore", "Deathcore", "Heavy", "Moderno"], desc: "O canal metalcore da RADIO BOB!: breakdowns, peso moderno e refrões gigantes, direto da Alemanha." },
         { id: "kracradio", name: "KracRadio Metal", org: "KracRadio", country: "Canadá", url: "https://stream.kracradio.com/listen/metal/radio.mp3", cats: ["geral", "extremo", "metalcore"], tags: ["Heavy", "Death", "Black", "Metalcore", "Doom"], desc: "Metal 24/7 sem parar: heavy, death, black, doom e metalcore, com bandas consagradas e underground." },
         { id: "rock-antenne", name: "ROCK ANTENNE Heavy Metal", org: "ROCK ANTENNE", country: "Alemanha", url: "https://stream.rockantenne.de/heavy-metal/stream/mp3", cats: ["geral", "classico"], tags: ["Heavy Metal", "Clássicos", "Power"], desc: "O canal heavy metal da ROCK ANTENNE alemã: clássicos eternos e os lançamentos mais pesados do momento." },
         { id: "badrock", name: "BadRock Hard & Heavy", org: "BadRock Radio", country: "Online", url: "https://streams.badrockradio.net/hard-heavy", cats: ["classico", "geral"], tags: ["Hard Rock", "Heavy", "Alta qualidade"], desc: "Hard & heavy em stream de alta qualidade: riffs grandes, refrões maiores ainda." },
@@ -522,6 +522,8 @@
         var urls = stationUrls(STATIONS[current]);
         audio.src = urls[Math.min(urlAttempt, urls.length - 1)];
         audio.load();
+        if (connectTimer) clearTimeout(connectTimer);
+        connectTimer = setTimeout(function () { if (isLoading && !isPlaying) onError(); }, 15000);
         var p = audio.play();
         if (p && p.catch) p.catch(function () { onError(); });
       }
@@ -565,8 +567,13 @@
         playStation(next);
       }
 
+      var lastErrorAt = 0, connectTimer = null;
       function onError() {
         if (current < 0) return;
+        var now = Date.now();
+        if (now - lastErrorAt < 800) return;
+        lastErrorAt = now;
+        if (connectTimer) { clearTimeout(connectTimer); connectTimer = null; }
         var urls = stationUrls(STATIONS[current]);
         if (urlAttempt < urls.length - 1) {
           urlAttempt += 1;
@@ -582,6 +589,7 @@
       }
 
       audio.addEventListener("playing", function () {
+        if (connectTimer) { clearTimeout(connectTimer); connectTimer = null; }
         isPlaying = true; isLoading = false;
         setStatus("Tocando ao vivo", "playing");
         setPlayIcons(); markCards();
