@@ -423,11 +423,11 @@
 
     <script>
       var STATIONS = [
-        { id: "metal-detector", name: "Metal Detector", org: "SomaFM", country: "Estados Unidos", url: "https://ice1.somafm.com/metal-128-mp3", cats: ["geral", "extremo"], tags: ["Black", "Doom", "Thrash", "Sludge", "Prog"], desc: "O canal de metal da SomaFM: do black ao doom, do thrash ao sludge, com prog e stoner no meio. Sem comerciais." },
+        { id: "metal-detector", name: "Metal Detector", org: "SomaFM", country: "Estados Unidos", url: "https://ice3.somafm.com/metal-128-mp3", fallbacks: ["https://ice5.somafm.com/metal-128-mp3", "https://ice6.somafm.com/metal-128-mp3", "https://ice2.somafm.com/metal-128-mp3", "https://ice4.somafm.com/metal-128-mp3", "https://ice1.somafm.com/metal-128-mp3"], cats: ["geral", "extremo"], tags: ["Black", "Doom", "Thrash", "Sludge", "Prog"], desc: "O canal de metal da SomaFM: do black ao doom, do thrash ao sludge, com prog e stoner no meio. Sem comerciais." },
         { id: "kracradio", name: "KracRadio Metal", org: "KracRadio", country: "Canadá", url: "https://stream.kracradio.com/listen/metal/radio.mp3", cats: ["geral", "extremo", "metalcore"], tags: ["Heavy", "Death", "Black", "Metalcore", "Doom"], desc: "Metal 24/7 sem parar: heavy, death, black, doom e metalcore, com bandas consagradas e underground." },
         { id: "rock-antenne", name: "ROCK ANTENNE Heavy Metal", org: "ROCK ANTENNE", country: "Alemanha", url: "https://stream.rockantenne.de/heavy-metal/stream/mp3", cats: ["geral", "classico"], tags: ["Heavy Metal", "Clássicos", "Power"], desc: "O canal heavy metal da ROCK ANTENNE alemã: clássicos eternos e os lançamentos mais pesados do momento." },
         { id: "badrock", name: "BadRock Hard & Heavy", org: "BadRock Radio", country: "Online", url: "https://streams.badrockradio.net/hard-heavy", cats: ["classico", "geral"], tags: ["Hard Rock", "Heavy", "Alta qualidade"], desc: "Hard & heavy em stream de alta qualidade: riffs grandes, refrões maiores ainda." },
-        { id: "hotmix", name: "Hotmix Metal", org: "Hotmix Radio", country: "França", url: "https://streaming.hotmixradio.com/hotmix-metal-en-mp3", cats: ["extremo", "thrash"], tags: ["Black", "Death", "Thrash", "Nu Metal"], desc: "Só o lado mais extremo: black, death, thrash e nu metal em sequência, sem aliviar." },
+        { id: "radio-bob-metal", name: "RADIO BOB! Metal", org: "RADIO BOB!", country: "Alemanha", url: "https://streams.radiobob.de/bob-metal/mp3-192/streams.radiobob.de/", cats: ["extremo", "thrash"], tags: ["Heavy", "Thrash", "Death", "Metalcore"], desc: "O canal metal da RADIO BOB!: heavy, thrash, death e metalcore em sequência, sem aliviar." },
         { id: "grosse-radio", name: "La Grosse Radio Métal", org: "La Grosse Radio", country: "França", url: "https://hd.lagrosseradio.info/lagrosseradio-metal-192.mp3", cats: ["geral"], tags: ["Metal", "Underground", "França"], desc: "A maior webradio de metal da França: clássicos, novidades e cena underground europeia." },
         { id: "metal-on-toxic", name: "Radio Metal On: Toxic", org: "Radio Metal On", country: "Online", url: "https://radiometalon.com/listen/radio_metal_on_toxic/radio.mp3", cats: ["metalcore"], tags: ["Metalcore", "Nu Metal", "Moderno"], desc: "O canal moderno da Radio Metal On: metalcore e nu metal, breakdown atrás de breakdown." },
         { id: "maximus", name: "Maximus Rock FM", org: "laut.fm", country: "Alemanha", url: "https://stream.laut.fm/maximusrockfm", cats: ["metalcore"], tags: ["Metalcore", "Deathcore", "Djent", "Hardcore"], desc: "Metalcore, deathcore, djent e hardcore: o canal certo pra quem gosta do peso moderno." },
@@ -457,6 +457,7 @@
       var favorites = {};
       var activeFilter = "todas";
       var sleepTimeout = null;
+      var urlAttempt = 0;
 
       var bigPlay = document.getElementById("bigPlay");
       var bigPlayIcon = document.getElementById("bigPlayIcon");
@@ -512,6 +513,19 @@
         });
       }
 
+      function stationUrls(s) {
+        return [s.url].concat(s.fallbacks || []);
+      }
+
+      function startStream() {
+        if (current < 0) return;
+        var urls = stationUrls(STATIONS[current]);
+        audio.src = urls[Math.min(urlAttempt, urls.length - 1)];
+        audio.load();
+        var p = audio.play();
+        if (p && p.catch) p.catch(function () { onError(); });
+      }
+
       function playStation(idx) {
         if (idx < 0 || idx >= STATIONS.length) return;
         if (idx === current) { togglePlay(); return; }
@@ -524,10 +538,8 @@
         isLoading = true; isPlaying = false;
         setStatus("Conectando…", "");
         setPlayIcons(); markCards(); updateFavBtn(); updateMediaSession();
-        audio.src = s.url;
-        audio.load();
-        var p = audio.play();
-        if (p && p.catch) p.catch(function () { onError(); });
+        urlAttempt = 0;
+        startStream();
       }
 
       function togglePlay() {
@@ -541,9 +553,8 @@
           isLoading = true;
           setStatus("Conectando…", "");
           setPlayIcons();
-          if (!audio.src) audio.src = STATIONS[current].url;
-          var p = audio.play();
-          if (p && p.catch) p.catch(function () { onError(); });
+          urlAttempt = 0;
+          startStream();
         }
       }
 
@@ -556,6 +567,15 @@
 
       function onError() {
         if (current < 0) return;
+        var urls = stationUrls(STATIONS[current]);
+        if (urlAttempt < urls.length - 1) {
+          urlAttempt += 1;
+          isLoading = true; isPlaying = false;
+          setStatus("Conectando…", "");
+          setPlayIcons(); markCards();
+          startStream();
+          return;
+        }
         isPlaying = false; isLoading = false;
         setStatus("A estação não respondeu — tenta de novo ou troca de estação.", "error");
         setPlayIcons(); markCards();
@@ -573,6 +593,13 @@
         if (isPlaying) { isPlaying = false; setStatus("Pausado", ""); setPlayIcons(); markCards(); }
       });
       audio.addEventListener("error", onError);
+      audio.addEventListener("ended", function () {
+        if (current >= 0 && (isPlaying || isLoading)) {
+          isLoading = true;
+          setStatus("Reconectando…", "");
+          startStream();
+        }
+      });
 
       bigPlay.addEventListener("click", togglePlay);
       document.getElementById("miniPlay").addEventListener("click", togglePlay);
